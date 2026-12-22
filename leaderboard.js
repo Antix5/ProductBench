@@ -34,6 +34,9 @@ function row(item) {
     type,
     provider,
     model: item.model,
+    effort: item.effort
+      ? item.effort[0].toUpperCase() + item.effort.slice(1)
+      : null,
     context: item.scenario || "base",
     score: Number.isFinite(value)
       ? 100 * (task === "aug" ? value : 1 - value)
@@ -103,7 +106,8 @@ function chart() {
       '" r="5" fill="' +
       palette[["LLM", "Decision", "Local"].indexOf(r.type)] +
       '" opacity=".78"><title>' +
-      esc(r.model) +
+      esc(r.model.replace(/deepseek/i, "DeepSeek")) +
+      (r.effort ? " · " + esc(r.effort) : "") +
       " · " +
       r.score.toFixed(2) +
       " · " +
@@ -139,10 +143,23 @@ function render() {
         (k) => !$(k).value || $(k).value === r[k].toString(),
       ),
   );
+  $("clear").hidden = !controls.some(
+    (k) =>
+      k !== "view" &&
+      ($(k).tagName === "SELECT" ? $(k).selectedIndex > 0 : $(k).value),
+  );
+  $("metricNote").textContent = compare
+    ? "Scores by context"
+    : task === "aug"
+      ? "132 labels per model. Hover over a cell to inspect a grade."
+      : "60 queries per model. Hover over a cell to inspect a score.";
+  document.querySelector(".legend").hidden = compare;
+  $("view").style.width = $("view").value === "table" ? "141px" : "230px";
   const latency = visible.some((r) => r.p50 != null);
   const columns = {
     model: "Model",
     type: "Type",
+    effort: "Reasoning",
     score: task === "aug" ? "Label score" : "nDCG",
     ...(compare
       ? {
@@ -151,7 +168,8 @@ function render() {
           shelf_category: "Shelf category",
         }
       : {
-          cost: "USD / 1K",
+          results: task === "aug" ? "Label grades" : "Query scores",
+          cost: "Cost / 1K",
           ...(latency ? { p50: "P50 (ms)", p95: "P95 (ms)" } : {}),
         }),
   };
@@ -168,28 +186,83 @@ function render() {
     const u = a[sort],
       v = b[sort];
     if (u == null || v == null) return Number(u == null) - Number(v == null);
+    if (sort === "effort") {
+      const levels = ["None", "Minimal", "Low", "Medium", "High", "Max"];
+      return direction * (levels.indexOf(u) - levels.indexOf(v));
+    }
     return direction * (typeof u === "string" ? u.localeCompare(v) : u - v);
   });
   $("count").textContent =
-    visible.length + " model" + (visible.length === 1 ? "" : "s");
+    visible.length + (visible.length === 1 ? " entry" : " entries");
   $("head").innerHTML =
     "<tr><th>#</th>" +
     Object.entries(columns)
-      .map(
-        ([k, v]) =>
-          '<th><button data-sort="' +
-          k +
-          '">' +
-          v +
-          (k === sort ? (direction === 1 ? " ↑" : " ↓") : "") +
-          "</button></th>",
+      .map(([k, v]) =>
+        k === "results"
+          ? '<th class="strip">' + v + "</th>"
+          : '<th><button data-sort="' +
+            k +
+            '">' +
+            v +
+            (k === sort ? (direction === 1 ? " ↑" : " ↓") : "") +
+            "</button></th>",
       )
       .join("") +
     "</tr>";
   $("rows").innerHTML =
     visible
       .map((r, i) => {
-        const color = palette[r.provider.charCodeAt(0) % palette.length];
+        const src =
+          "assets/" +
+          encodeURIComponent(r.provider) +
+          (r.provider === "thinkingmachines" ? ".png" : ".svg");
+        const icon =
+          r.type === "Local"
+            ? '<span class="empty"></span>'
+            : '<img src="' +
+              src +
+              '" width="21" height="21" alt="' +
+              esc(r.provider) +
+              '" title="' +
+              esc(r.provider) +
+              '">';
+        const items =
+          r.item.details?.[
+            task === "aug" ? "label_augmentation" : "product_reranking"
+          ] || [];
+        const strip = compare
+          ? ""
+          : '<td class="strip"><div class="heat">' +
+            items
+              .map((d, j) => {
+                const score = task === "aug" ? d.score : 1 - d.distance;
+                const tone =
+                  score >= 0.99999
+                    ? 4
+                    : score >= 0.9
+                      ? 3
+                      : score >= 0.75
+                        ? 2
+                        : score >= 0.5
+                          ? 1
+                          : 0;
+                return (
+                  '<i class="t' +
+                  tone +
+                  '" title="' +
+                  esc(
+                    j +
+                      1 +
+                      ". " +
+                      (d.query || d.input) +
+                      " · " +
+                      (score * 100).toFixed(1),
+                  ) +
+                  '"></i>'
+                );
+              })
+              .join("") +
+            "</div></td>";
         const cells = (
           compare ? contexts : latency ? ["cost", "p50", "p95"] : ["cost"]
         )
@@ -211,38 +284,30 @@ function render() {
           (i + 1) +
           '</td><td><button class="model" data-index="' +
           i +
-          '"><span class="mark" title="' +
-          esc(r.provider) +
-          '" style="--color:' +
-          color +
           '">' +
-          esc(
-            r.provider
-              .replace(/[^a-z0-9]/gi, "")
-              .slice(0, 2)
-              .toUpperCase(),
-          ) +
-          "</span>" +
-          esc(r.model) +
+          icon +
+          esc(r.model.replace(/deepseek/i, "DeepSeek")) +
+          (r.effort ? "<small>" + esc(r.effort) + "</small>" : "") +
           '</button></td><td><span class="badge ' +
           r.type +
           '">' +
           r.type +
-          '</span></td><td><div class="metric"><span class="track"><i style="width:' +
-          r.score +
-          '%"></i></span><b>' +
+          '</span></td><td class="effort">' +
+          esc(r.effort || (r.type === "LLM" ? "—" : "N/A")) +
+          '</td><td class="metric">' +
           r.score.toFixed(2) +
-          "</b></div></td>" +
+          "</td>" +
+          strip +
           cells +
           "</tr>"
         );
       })
       .join("") ||
-    '<tr><td colspan="7">No matching results. Try resetting the filters.</td></tr>';
+    '<tr><td colspan="9">No matching results. Try resetting the filters.</td></tr>';
   $("hint").textContent =
     "Higher scores are better. Select a model for per-example results. " +
     (compare
-      ? "The bar shows the selected context."
+      ? "The first score uses the selected context."
       : "Missing measurements are shown as —.");
   chart();
 }
@@ -254,7 +319,7 @@ function details(r) {
     item.details?.[aug ? "label_augmentation" : "product_reranking"] || [];
   $("examples").innerHTML =
     "<h2>" +
-    esc(r.model) +
+    esc(r.model.replace(/deepseek/i, "DeepSeek")) +
     "</h2><p>" +
     esc(r.provider) +
     " · " +
@@ -265,6 +330,13 @@ function details(r) {
     "</p><p>" +
     esc(
       [
+        r.p50 != null
+          ? "P50 " +
+            Math.round(r.p50) +
+            " ms · P95 " +
+            Math.round(r.p95) +
+            " ms"
+          : null,
         item.params && item.params !== "Unknown" ? item.params : null,
         aug ? null : "Mean distance " + item.rerank_dist.toFixed(5),
         item.note,
@@ -338,6 +410,7 @@ async function start() {
   };
   $("filters").onclick = () => {
     $("more").hidden = !$("more").hidden;
+    $("filters").setAttribute("aria-expanded", String(!$("more").hidden));
   };
   $("clear").onclick = () => {
     controls.forEach((k) =>
@@ -346,6 +419,30 @@ async function start() {
     sort = "score";
     direction = -1;
     render();
+  };
+  $("export").onclick = () => {
+    const fields = [
+      "model",
+      "provider",
+      "type",
+      "effort",
+      "context",
+      "score",
+      "cost",
+      "p50",
+      "p95",
+      ...contexts,
+    ];
+    const csv = [fields, ...visible.map((r) => fields.map((k) => r[k] ?? ""))]
+      .map((line) =>
+        line.map((v) => '"' + String(v).replaceAll('"', '""') + '"').join(","),
+      )
+      .join("\r\n");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    link.download = "productbench-" + task + ".csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
   $("head").onclick = (e) => {
     const key = e.target.dataset.sort;
@@ -364,7 +461,12 @@ async function start() {
     const button = e.target.closest("button");
     if (button) details(visible[button.dataset.index]);
   };
-  render();
+  const params = new URLSearchParams(location.search);
+  $("search").value = params.get("q") || "";
+  if (params.get("view") === "contexts") $("view").value = "contexts";
+  if (params.get("task") === "aug")
+    document.querySelector('[data-task="aug"]').click();
+  else render();
 }
 start().catch((e) => {
   console.error(e);

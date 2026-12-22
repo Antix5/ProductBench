@@ -1,0 +1,1 @@
+Provider marks identify their respective owners. SVGs from @lobehub/icons-static-svg (see LICENSE-LobeHub), except Xiaomi from https://cdn.simpleicons.org/xiaomi (Simple Icons, CC0). Thinking Machines favicon from https://thinkingmachines.ai/images/favicon-32x32.png. Inter Latin variable via @fontsource-variable/inter (see LICENSE-Inter).

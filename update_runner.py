@@ -68,7 +68,7 @@ def rank_scores(answers, n):
 
 def chat(model, system, prompt, temperature=0):
     body = dict(
-        model=model,
+        model=MODELS.get(model, {}).get("openrouter_id", model),
         messages=[
             dict(role="system", content=system),
             dict(role="user", content=prompt),

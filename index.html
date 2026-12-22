@@ -11,54 +11,95 @@
     <header>
       <nav>
         <a class="brand" href="./"
-          ><svg viewBox="0 0 32 32" width="32" aria-hidden="true">
-            <rect width="32" height="32" rx="8" fill="#2558ed" />
+          ><svg
+            width="30"
+            height="25"
+            viewBox="0 0 30 25"
+            aria-hidden="true"
+            fill="currentColor"
+          >
             <path
-              d="M8 24V16M16 24V11M24 24V6"
-              stroke="white"
-              stroke-width="4"
+              d="M0 1h3v23H0zm5 0h1v19H5zm3 0h5v19H8zm7 0h2v23h-2zm4 0h1v19h-1zm3 0h4v19h-4zm6 0h2v23h-2z"
             /></svg
           >ProductBench</a
         >
-        <a href="#results">Leaderboard</a><a href="#method">Methodology</a>
+        <a href="#results" class="selected">Leaderboard</a
+        ><a href="#method">Methodology</a>
         <a class="github" href="https://github.com/Antix5/ProductBench"
-          >GitHub</a
-        >
+          >GitHub
+          <svg viewBox="0 0 16 16" width="15">
+            <path d="M4 12l8-8M4 4h8v8" /></svg
+        ></a>
       </nav>
     </header>
     <main>
-      <h1>Product knowledge leaderboard</h1>
-      <p>
-        Compare how well models interpret retail labels and rank products for
-        search.
-      </p>
-      <div id="tasks" class="tabs">
-        <button data-task="rerank" aria-pressed="true">Product reranking</button
-        ><button data-task="aug" aria-pressed="false">
-          Label augmentation
+      <div class="intro">
+        <div>
+          <h1>Model leaderboard</h1>
+          <p>
+            Compare model accuracy, cost and latency on real-world product
+            search tasks.
+          </p>
+        </div>
+        <button id="export">
+          <svg viewBox="0 0 20 20">
+            <path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4" /></svg
+          >Export CSV
         </button>
       </div>
       <section id="results">
+        <div class="topline">
+          <div id="tasks" class="tabs">
+            <button data-task="rerank" aria-pressed="true">
+              Product reranking
+            </button>
+            <button data-task="aug" aria-pressed="false">
+              Label augmentation
+            </button>
+          </div>
+          <strong id="count" role="status">Loading…</strong>
+        </div>
         <div class="tools">
-          <input
-            id="search"
-            type="search"
-            placeholder="Search models…"
-            aria-label="Search models"
-          />
-          <select id="context" aria-label="Product context">
-            <option value="base">No context</option>
-            <option value="product_type">Product type</option>
-            <option value="shelf_category">Shelf category</option>
-          </select>
+          <label class="search"
+            ><svg viewBox="0 0 20 20">
+              <circle cx="8.5" cy="8.5" r="6" />
+              <path d="M13 13l4.5 4.5" /></svg
+            ><input
+              id="search"
+              type="search"
+              placeholder="Search models"
+              aria-label="Search models"
+          /></label>
           <select id="type" aria-label="Model type">
             <option value="">All model types</option>
             <option>LLM</option>
             <option>Decision</option>
             <option>Local</option>
           </select>
-          <button id="filters">Filters +</button
-          ><button id="clear">Reset</button>
+          <select id="context" aria-label="Product context">
+            <option value="base">No context</option>
+            <option value="product_type">Product type</option>
+            <option value="shelf_category">Shelf category</option>
+          </select>
+          <button id="filters" aria-expanded="false">
+            <svg viewBox="0 0 20 20">
+              <path d="M2 6h4m4 0h8M2 14h8m4 0h4" />
+              <circle cx="8" cy="6" r="2" />
+              <circle cx="12" cy="14" r="2" /></svg
+            >Filters
+          </button>
+          <button id="clear" hidden>Reset</button>
+          <label class="view"
+            ><svg viewBox="0 0 20 20">
+              <rect x="2" y="3" width="16" height="14" rx="2" />
+              <path d="M2 8h16M8 8v9" /></svg
+            ><select id="view" aria-label="View">
+              <option value="table">Table view</option>
+              <option value="cost">Price vs performance</option>
+              <option value="p50">Latency vs performance</option>
+              <option value="contexts">Context comparison</option>
+            </select></label
+          >
         </div>
         <div class="tools" id="more" hidden>
           <select id="provider" aria-label="Provider"></select>
@@ -72,6 +113,7 @@
             <option>None</option>
             <option>Minimal</option>
             <option>Low</option>
+            <option>High</option>
           </select>
           <input
             type="number"
@@ -82,16 +124,11 @@
             aria-label="Maximum dollars per thousand"
           />
         </div>
-        <div class="summary">
-          <strong id="count" role="status">Loading results…</strong>
-          <select id="view" aria-label="View">
-            <option value="table">Leaderboard</option>
-            <option value="cost">Price vs performance</option>
-            <option value="p50">Latency vs performance</option>
-            <option value="contexts">Context comparison</option>
-          </select>
-        </div>
         <div id="plot" hidden></div>
+        <div class="key">
+          <span id="metricNote"></span
+          ><span class="legend">Lower <i></i> Higher</span>
+        </div>
         <div class="scroll">
           <table>
             <thead id="head"></thead>
@@ -124,8 +161,10 @@
           USD per 1,000 task requests excludes judging. Older runs use token
           price estimates. New runs use OpenRouter usage charges. Median and
           95th percentile latency measure individual API calls including network
-          time. Dashes indicate unavailable data. Weight and reasoning filters
-          include only documented settings.
+          time. Dashes indicate unavailable data. Reasoning shows the requested
+          effort. None means disabled, N/A marks decision and local models, and
+          a dash means the setting was not recorded. Weight and reasoning
+          filters include only documented settings.
         </p>
       </section>
     </main>

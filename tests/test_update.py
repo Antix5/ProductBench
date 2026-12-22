@@ -13,7 +13,12 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     def test_cohort(self):
         decisions = [m for m in runner.MODELS.values() if m["effort"] is None]
         self.assertEqual(len(decisions), 10)
-        self.assertEqual(len(runner.MODELS), 19)
+        self.assertEqual(len(runner.MODELS), 20)
+        base = "mistralai/mistral-5-flash"
+        high = runner.chat(base + "-high", "", "")
+        self.assertEqual(high["model"], base)
+        self.assertEqual(high["reasoning"]["effort"], "high")
+        self.assertEqual(runner.chat(base, "", "")["reasoning"]["effort"], "low")
         self.assertLessEqual(max(m["input"] for m in decisions), 0.1)
         self.assertEqual(
             runner.chat("google/gemini-helium", "", "")["reasoning"]["effort"],
