@@ -5,3 +5,7 @@ __pycache__/
 
 # Log files
 *.log
+
+.env.*
+.pb-cache/
+UPDATE_RESULTS.tmp

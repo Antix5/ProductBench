@@ -1,1175 +1,137 @@
 <!doctype html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>ProductBench Leaderboard</title>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-        <link
-            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-            rel="stylesheet"
-        />
-        <script src="https://cdn.tailwindcss.com"></script>
-        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-        <style>
-            body {
-                font-family: "Inter", sans-serif;
-                background-color: #0f172a;
-                color: #e2e8f0;
-            }
-            .card {
-                background-color: #1e293b;
-                border: 1px solid #334155;
-                border-radius: 0.75rem;
-            }
-            .table-header {
-                background-color: #334155;
-                color: #f1f5f9;
-            }
-            .table-row:hover {
-                background-color: #334155;
-                transition: background-color 0.2s;
-            }
-
-            /* Tab Styles */
-            .tab-btn {
-                transition: all 0.2s;
-                border-bottom: 3px solid transparent;
-            }
-            .tab-btn.active {
-                color: #38bdf8;
-                border-bottom-color: #38bdf8;
-            }
-            .tab-btn:not(.active) {
-                color: #94a3b8;
-            }
-            .tab-btn:not(.active):hover {
-                color: #e2e8f0;
-            }
-
-            /* Toggle Button Styles */
-            .toggle-btn {
-                transition: all 0.2s;
-            }
-            .toggle-btn.active {
-                background-color: #3b82f6;
-                color: white;
-            }
-            .toggle-btn:not(.active) {
-                background-color: #1e293b;
-                color: #94a3b8;
-                border: 1px solid #334155;
-            }
-            .toggle-btn:not(.active):hover {
-                background-color: #334155;
-            }
-
-            /* Modal Styles */
-            #inspect-modal {
-                transition: opacity 0.2s ease-in-out;
-            }
-            #inspect-modal.hidden {
-                opacity: 0;
-                pointer-events: none;
-            }
-            #inspect-modal:not(.hidden) {
-                opacity: 1;
-                pointer-events: auto;
-            }
-
-            /* Custom Scrollbar for Modal */
-            .custom-scrollbar::-webkit-scrollbar {
-                width: 8px;
-                height: 8px;
-            }
-            .custom-scrollbar::-webkit-scrollbar-track {
-                background: #1e293b;
-            }
-            .custom-scrollbar::-webkit-scrollbar-thumb {
-                background: #475569;
-                border-radius: 4px;
-            }
-            .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-                background: #64748b;
-            }
-        </style>
-    </head>
-    <body class="p-6">
-        <div class="max-w-7xl mx-auto space-y-8">
-            <header class="text-center space-y-2">
-                <h1 class="text-4xl font-bold text-white tracking-tight">
-                    ProductBench Leaderboard
-                </h1>
-                <p class="text-slate-400 text-lg">
-                    Benchmarking LLMs and Local Rerankers on Product Knowledge Tasks: Price vs Performance
-                </p>
-                <p class="text-sm text-slate-500">
-                    Information: Some models are not included properly. This is in part due to the inability to disable reasoning for some model via
-                    the openrouter API, this benchmark being latency sensitive, this was a key aspect of it. This also explain why GPT models have null score, those models
-                    are not designed to be used in non reasoning way. To support those models, the benchmark would need to be adapted to allow reasoning, which would make it less
-                    relevent to determine low latency workhorse models.
-                </p>
-                
-                <!-- Main Navigation Tabs -->
-                <div class="flex justify-center gap-8 mt-6 border-b border-slate-700">
-                    <button id="main-tab-overview" class="tab-btn active px-4 py-3 font-medium text-lg" onclick="switchMainTab('overview')">
-                        📊 Overview
-                    </button>
-                    <button id="main-tab-reranking" class="tab-btn px-4 py-3 font-medium text-lg" onclick="switchMainTab('reranking')">
-                        🔄 Reranking Comparison
-                    </button>
-                </div>
-            </header>
-
-            <!-- Overview Tab Content -->
-            <div id="overview-section" class="space-y-8">
-                <div class="flex justify-center items-center gap-4">
-                    <label for="scenario-select" class="text-white font-medium">Scenario:</label>
-                    <select id="scenario-select" class="bg-slate-700 text-white border border-slate-600 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                        <option value="all">All Scenarios</option>
-                        <option value="base">Base (No Context)</option>
-                        <option value="product_type">Product Type</option>
-                        <option value="shelf_category">Shelf Category</option>
-                    </select>
-                </div>
-
-            <!-- Charts Section -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <!-- Pareto Chart -->
-                <div class="card p-6 shadow-xl">
-                    <h2 class="text-xl font-semibold mb-4 text-white">
-                        Price / Performance Frontier
-                    </h2>
-                    <div class="h-80 relative w-full">
-                        <canvas id="pareto-chart"></canvas>
-                    </div>
-                    <p class="text-xs text-slate-500 mt-2 text-center">
-                        X: Cost to run benchmark ($) [Log Scale, Lower is
-                        better] | Y: Label Augmentation Score [Higher is better]
-                    </p>
-                </div>
-
-                <!-- Time Chart -->
-                <div class="card p-6 shadow-xl">
-                    <h2 class="text-xl font-semibold mb-4 text-white">
-                        Time vs Performance
-                    </h2>
-                    <div class="h-80 relative w-full">
-                        <canvas id="time-chart"></canvas>
-                    </div>
-                    <p class="text-xs text-slate-500 mt-2 text-center">
-                        X: Time Taken (Seconds) [Log Scale, Lower is better] |
-                        Y: Label Augmentation Score [Higher is better]
-                    </p>
-                </div>
-            </div>
-
-            <!-- Leaderboard Table -->
-            <div class="card overflow-hidden shadow-xl">
-                <div class="p-6 border-b border-slate-700">
-                    <h2 class="text-2xl font-semibold text-white">
-                        Detailed Results
-                    </h2>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead
-                            class="table-header text-xs uppercase font-medium"
-                        >
-                            <tr>
-                                <th class="p-4 rounded-tl-lg">Model</th>
-                                <th class="p-4">Scenario</th>
-                                <th class="p-4">Params</th>
-                                <th class="p-4">Total Cost ($)</th>
-                                <th class="p-4">Aug Cost / 10k ($)</th>
-                                <th class="p-4">Rerank Cost / 10k ($)</th>
-                                <th class="p-4">Time (s)</th>
-                                <th class="p-4">Tokens</th>
-                                <th class="p-4">Aug Score</th>
-                                <th class="p-4">Rerank Dist</th>
-                                <th class="p-4 rounded-tr-lg">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody
-                            id="leaderboard-body"
-                            class="divide-y divide-slate-700"
-                        >
-                            <!-- Rows will be injected by JavaScript -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-        <!-- End Overview Section -->
-
-        <!-- Reranking Comparison Tab Content -->
-        <div id="reranking-section" class="space-y-8 hidden">
-            <!-- Controls -->
-            <div class="card p-4 flex flex-wrap justify-center items-center gap-4">
-                <label for="rerank-scenario-select" class="text-white font-medium">Scenario:</label>
-                <select id="rerank-scenario-select" class="bg-slate-700 text-white border border-slate-600 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <option value="all">All Scenarios</option>
-                    <option value="base">Base (No Context)</option>
-                    <option value="product_type">Product Type</option>
-                    <option value="shelf_category">Shelf Category</option>
-                </select>
-                
-                <div class="h-6 w-px bg-slate-600 mx-2"></div>
-                
-                <span class="text-slate-400 text-sm">Show:</span>
-                <button id="rerank-toggle-llm" class="toggle-btn active px-3 py-1 rounded text-sm font-medium" onclick="toggleRerankType('llm')">
-                    LLM Rerankers
-                </button>
-                <button id="rerank-toggle-local" class="toggle-btn active px-3 py-1 rounded text-sm font-medium" onclick="toggleRerankType('local')">
-                    Local Rerankers
-                </button>
-            </div>
-
-            <!-- Charts Section -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <!-- Performance Chart -->
-                <div class="card p-6 shadow-xl">
-                    <h2 class="text-xl font-semibold mb-4 text-white">
-                        Reranking Performance
-                    </h2>
-                    <div class="h-80 relative w-full">
-                        <canvas id="rerank-perf-chart"></canvas>
-                    </div>
-                    <p class="text-xs text-slate-500 mt-2 text-center">
-                        X: Time per Item (seconds) [Log Scale, Lower is better] | Y: Rerank Distance [Lower is better]
-                    </p>
-                </div>
-
-                <!-- Distance Comparison Chart -->
-                <div class="card p-6 shadow-xl">
-                    <h2 class="text-xl font-semibold mb-4 text-white">
-                        Distance Comparison
-                    </h2>
-                    <div class="h-80 relative w-full">
-                        <canvas id="rerank-compare-chart"></canvas>
-                    </div>
-                    <p class="text-xs text-slate-500 mt-2 text-center">
-                        Lower distance is better. Comparing LLM vs Local rerankers.
-                    </p>
-                </div>
-            </div>
-
-            <!-- Reranking Leaderboard Table -->
-            <div class="card overflow-hidden shadow-xl">
-                <div class="p-6 border-b border-slate-700 flex justify-between items-center">
-                    <h2 class="text-2xl font-semibold text-white">
-                        Reranking Results
-                    </h2>
-                    <div class="flex gap-2 text-xs">
-                        <span class="px-2 py-1 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">LLM Reranker</span>
-                        <span class="px-2 py-1 rounded bg-pink-500/20 text-pink-400 border border-pink-500/30">Local Reranker</span>
-                    </div>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead class="table-header text-xs uppercase font-medium">
-                            <tr>
-                                <th class="p-4 rounded-tl-lg">Model</th>
-                                <th class="p-4">Type</th>
-                                <th class="p-4">Scenario</th>
-                                <th class="p-4">Params</th>
-                                <th class="p-4">Cost/Time</th>
-                                <th class="p-4">Time/Item</th>
-                                <th class="p-4">Total Time</th>
-                                <th class="p-4">Rerank Dist</th>
-                                <th class="p-4">Device</th>
-                                <th class="p-4 rounded-tr-lg">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody id="reranker-leaderboard-body" class="divide-y divide-slate-700">
-                            <!-- Rows will be injected by JavaScript -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-        <!-- End Reranking Section -->
-
-        <!-- Inspect Modal -->
-        <div
-            id="inspect-modal"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm hidden p-4"
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ProductBench · Model leaderboard</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="leaderboard.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a class="brand" href="./"
+          ><svg viewBox="0 0 32 32" width="32" aria-hidden="true">
+            <rect width="32" height="32" rx="8" fill="#2558ed" />
+            <path
+              d="M8 24V16M16 24V11M24 24V6"
+              stroke="white"
+              stroke-width="4"
+            /></svg
+          >ProductBench</a
         >
-            <div
-                class="bg-slate-900 w-full max-w-6xl h-[90vh] rounded-xl shadow-2xl border border-slate-700 flex flex-col overflow-hidden"
-            >
-                <!-- Modal Header -->
-                <div
-                    class="p-6 border-b border-slate-700 flex justify-between items-center bg-slate-800"
-                >
-                    <div>
-                        <h2
-                            id="modal-title"
-                            class="text-2xl font-bold text-white"
-                        >
-                            Model Inspection
-                        </h2>
-                        <p
-                            id="modal-subtitle"
-                            class="text-slate-400 text-sm mt-1"
-                        >
-                            Detailed breakdown of benchmark performance
-                        </p>
-                    </div>
-                    <button
-                        onclick="closeInspectModal()"
-                        class="text-slate-400 hover:text-white transition bg-slate-700 hover:bg-slate-600 rounded-lg p-2"
-                    >
-                        <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            class="h-6 w-6"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                        >
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M6 18L18 6M6 6l12 12"
-                            />
-                        </svg>
-                    </button>
-                </div>
-
-                <!-- Modal Content (Scrollable) -->
-                <div
-                    class="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-8"
-                    id="modal-content"
-                >
-                    <!-- Content injected via JS -->
-                </div>
-            </div>
+        <a href="#results">Leaderboard</a><a href="#method">Methodology</a>
+        <a class="github" href="https://github.com/Antix5/ProductBench"
+          >GitHub</a
+        >
+      </nav>
+    </header>
+    <main>
+      <h1>Product knowledge leaderboard</h1>
+      <p>
+        Compare how well models interpret retail labels and rank products for
+        search.
+      </p>
+      <div id="tasks" class="tabs">
+        <button data-task="rerank" aria-pressed="true">Product reranking</button
+        ><button data-task="aug" aria-pressed="false">
+          Label augmentation
+        </button>
+      </div>
+      <section id="results">
+        <div class="tools">
+          <input
+            id="search"
+            type="search"
+            placeholder="Search models…"
+            aria-label="Search models"
+          />
+          <select id="context" aria-label="Product context">
+            <option value="base">No context</option>
+            <option value="product_type">Product type</option>
+            <option value="shelf_category">Shelf category</option>
+          </select>
+          <select id="type" aria-label="Model type">
+            <option value="">All model types</option>
+            <option>LLM</option>
+            <option>Decision</option>
+            <option>Local</option>
+          </select>
+          <button id="filters">Filters +</button
+          ><button id="clear">Reset</button>
         </div>
-
-        <script>
-            let leaderboardData = [];
-            let currentScenario = 'all';
-
-            // --- Initialization ---
-            async function init() {
-                try {
-                    const response = await fetch('BENCHMARK_RESULTS.json');
-                    if (!response.ok) {
-                        throw new Error(`HTTP error! status: ${response.status}`);
-                    }
-                    const rawData = await response.json();
-                    leaderboardData = processData(rawData);
-
-                    // Sort by score descending
-                    leaderboardData.sort((a, b) => parseFloat(b.label_augmentation_score) - parseFloat(a.label_augmentation_score));
-
-                    renderTable(leaderboardData);
-                    updateCharts(leaderboardData);
-                } catch (error) {
-                    console.error('Error fetching benchmark results:', error);
-                    document.getElementById('leaderboard-body').innerHTML = `
-                        <tr>
-                            <td colspan="11" class="p-4 text-center text-red-400">
-                                Failed to load benchmark results. Please ensure BENCHMARK_RESULTS.json is available.
-                            </td>
-                        </tr>
-                    `;
-                }
-            }
-
-            function processData(data) {
-                return data.map(item => {
-                    const model = item.model || "Unknown";
-                    const scenario = item.scenario || "base";
-                    const params = item.params || "?";
-                    const aug_score = item.aug_score || 0.0;
-                    const rerank_dist = item.rerank_dist || 0.0;
-                    const actual_cost = item.actual_cost || 0.0;
-                    const avg_aug_cost = item.avg_aug_cost || 0.0;
-                    const avg_rerank_cost = item.avg_rerank_cost || 0.0;
-                    const time_taken = item.time_taken || 0.0;
-
-                    const token_count = (item.input_tokens || 0) + (item.output_tokens || 0);
-
-                    // Formatting
-                    const actual_cost_str = "$" + actual_cost.toFixed(6);
-                    const avg_aug_cost_str = "$" + avg_aug_cost.toFixed(6);
-                    const avg_rerank_cost_str = "$" + avg_rerank_cost.toFixed(6);
-                    const time_taken_str = time_taken.toFixed(2) + "s";
-                    const label_augmentation_score = aug_score.toFixed(4);
-                    const product_reranking_distance = rerank_dist.toFixed(4);
-
-                    return {
-                        ...item,
-                        model,
-                        scenario,
-                        params,
-                        actual_cost,
-                        actual_cost_str,
-                        avg_aug_cost,
-                        avg_aug_cost_str,
-                        avg_rerank_cost,
-                        avg_rerank_cost_str,
-                        time_taken,
-                        time_taken_str,
-                        token_count,
-                        label_augmentation_score,
-                        product_reranking_distance
-                    };
-                });
-            }
-
-            function renderTable(data) {
-                const tbody = document.getElementById('leaderboard-body');
-                tbody.innerHTML = '';
-
-                data.forEach((row, index) => {
-                    const tr = document.createElement('tr');
-                    tr.className = 'table-row group';
-                    tr.dataset.scenario = row.scenario;
-
-                    const augCostPer10k = (row.avg_aug_cost * 10000).toFixed(2);
-                    const rerankCostPer10k = (row.avg_rerank_cost * 10000).toFixed(2);
-
-                    tr.innerHTML = `
-                        <td class="p-4 font-medium text-white flex items-center gap-2">
-                            ${escapeHtml(row.model)}
-                        </td>
-                        <td class="p-4 text-slate-300 font-mono text-xs">
-                            ${escapeHtml(row.scenario)}
-                        </td>
-                        <td class="p-4 text-slate-300">
-                            ${escapeHtml(row.params)}
-                        </td>
-                        <td class="p-4 font-mono text-emerald-400">
-                            ${row.actual_cost_str}
-                        </td>
-                        <td class="p-4 font-mono text-emerald-400" title="Per item: ${row.avg_aug_cost_str}">
-                            $${augCostPer10k} / 10k
-                        </td>
-                        <td class="p-4 font-mono text-emerald-400" title="Per item: ${row.avg_rerank_cost_str}">
-                            $${rerankCostPer10k} / 10k
-                        </td>
-                        <td class="p-4 font-mono text-blue-400">
-                            ${row.time_taken_str}
-                        </td>
-                        <td class="p-4 font-mono text-slate-400">
-                            ${row.token_count.toLocaleString()}
-                        </td>
-                        <td class="p-4 font-bold text-white">
-                            ${row.label_augmentation_score}
-                        </td>
-                        <td class="p-4 text-slate-300">
-                            ${row.product_reranking_distance}
-                        </td>
-                        <td class="p-4">
-                            <button
-                                onclick="openInspectModal(${index})"
-                                class="px-3 py-1 bg-slate-700 hover:bg-slate-600 text-white rounded text-xs transition"
-                            >
-                                Inspect
-                            </button>
-                        </td>
-                    `;
-                    tbody.appendChild(tr);
-                });
-
-                // Ensure filter is applied
-                filterResults();
-            }
-
-            // --- Scenario Filtering ---
-            const scenarioSelect = document.getElementById('scenario-select');
-
-            scenarioSelect.addEventListener('change', (e) => {
-                currentScenario = e.target.value;
-                filterResults();
-            });
-
-            function filterResults() {
-                const tableRows = document.querySelectorAll('#leaderboard-body .table-row');
-
-                // Filter Table
-                tableRows.forEach(row => {
-                    if (currentScenario === 'all' || row.dataset.scenario === currentScenario) {
-                        row.style.display = '';
-                    } else {
-                        row.style.display = 'none';
-                    }
-                });
-
-                // Filter Charts
-                const filteredData = leaderboardData.filter(row => {
-                     return (currentScenario === 'all' || row.scenario === currentScenario) && row.actual_cost >= 0;
-                });
-
-                updateCharts(filteredData);
-            }
-
-
-            // --- Modal Logic ---
-            const modal = document.getElementById('inspect-modal');
-            const modalTitle = document.getElementById('modal-title');
-            const modalSubtitle = document.getElementById('modal-subtitle');
-            const modalContent = document.getElementById('modal-content');
-
-            window.openInspectModal = function(index) {
-                const data = leaderboardData[index];
-                if (!data) return;
-
-                modalTitle.textContent = `${data.model} (${data.scenario})`;
-                modalSubtitle.textContent = `Total Cost: ${data.actual_cost_str} | Aug Cost: $${(data.avg_aug_cost * 10000).toFixed(2)} / 10k | Rerank Cost: $${(data.avg_rerank_cost * 10000).toFixed(2)} / 10k | Time: ${data.time_taken_str} | Score: ${data.label_augmentation_score}`;
-
-                let html = '';
-
-                // Label Augmentation Section
-                if (data.details && data.details.label_augmentation && data.details.label_augmentation.length > 0) {
-                    html += `
-                        <div class="space-y-4">
-                            <h3 class="text-xl font-semibold text-blue-400 flex items-center gap-2">
-                                <span>Label Augmentation Results</span>
-                                <span class="text-sm text-slate-500 bg-slate-800 px-2 py-1 rounded-full">${data.details.label_augmentation.length} Items</span>
-                            </h3>
-                            <div class="grid gap-4">
-                    `;
-
-                    data.details.label_augmentation.forEach(item => {
-                        let scoreBadge = '';
-                        if (item.score >= 0.8) scoreBadge = '<span class="px-2 py-0.5 rounded bg-green-500/20 text-green-400 border border-green-500/30 text-xs">Good</span>';
-                        else if (item.score >= 0.5) scoreBadge = '<span class="px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 text-xs">OK</span>';
-                        else scoreBadge = '<span class="px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30 text-xs">Bad</span>';
-
-                        html += `
-                            <div class="bg-slate-800/50 p-4 rounded-lg border border-slate-700 hover:border-slate-600 transition">
-                                <div class="flex justify-between items-start mb-3">
-                                    <div class="font-mono text-sm text-slate-300"><span class="text-slate-500">Input:</span> ${escapeHtml(item.input)}</div>
-                                    <div class="flex items-center gap-2 font-mono text-sm">
-                                        <span class="text-slate-500">Score:</span> <span class="text-white font-bold">${item.score}</span>
-                                        ${scoreBadge}
-                                    </div>
-                                </div>
-                                <div class="mb-2 text-xs font-mono text-slate-400">Context: ${escapeHtml(item.context || 'None')}</div>
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
-                                    <div>
-                                        <div class="text-slate-500 mb-1">Clean Output:</div>
-                                        <div class="text-emerald-400 whitespace-pre-wrap bg-slate-900 p-2 rounded border border-slate-800/50 h-32 overflow-y-auto custom-scrollbar">${escapeHtml(item.output || '<Empty>')}</div>
-                                    </div>
-                                    <div>
-                                        <div class="text-slate-500 mb-1">Raw Response (Debug/Reasoning):</div>
-                                        <div class="text-slate-400 whitespace-pre-wrap bg-slate-950 p-2 rounded border border-slate-800 h-32 overflow-y-auto custom-scrollbar">${escapeHtml(item.raw_output || '<Empty>')}</div>
-                                    </div>
-                                </div>
-                            </div>
-                        `;
-                    });
-                    html += `</div></div>`;
-                }
-
-                // Product Reranking Section
-                if (data.details && data.details.product_reranking && data.details.product_reranking.length > 0) {
-                    html += `
-                        <div class="space-y-4 pt-8 border-t border-slate-700">
-                            <h3 class="text-xl font-semibold text-purple-400 flex items-center gap-2">
-                                <span>Product Reranking Results</span>
-                                <span class="text-sm text-slate-500 bg-slate-800 px-2 py-1 rounded-full">${data.details.product_reranking.length} Items</span>
-                            </h3>
-                            <div class="grid gap-4">
-                    `;
-
-                    data.details.product_reranking.forEach(item => {
-                         let distBadge = '';
-                        if (item.distance <= 0.2) distBadge = '<span class="px-2 py-0.5 rounded bg-green-500/20 text-green-400 border border-green-500/30 text-xs">Good</span>';
-                        else if (item.distance <= 0.5) distBadge = '<span class="px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 text-xs">OK</span>';
-                        else distBadge = '<span class="px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30 text-xs">Bad</span>';
-
-                        html += `
-                            <div class="bg-slate-800/50 p-4 rounded-lg border border-slate-700 hover:border-slate-600 transition">
-                                <div class="flex justify-between items-start mb-3">
-                                    <div class="font-mono text-sm text-slate-300"><span class="text-slate-500">Query:</span> ${escapeHtml(item.query)}</div>
-                                    <div class="flex items-center gap-2 font-mono text-sm">
-                                        <span class="text-slate-500">Dist:</span> <span class="text-white font-bold">${item.distance.toFixed(4)}</span>
-                                        ${distBadge}
-                                    </div>
-                                </div>
-                                <div class="mb-2 text-xs font-mono text-slate-400">Context: ${escapeHtml(item.context || 'None')}</div>
-                                 <div class="mb-3">
-                                    <span class="text-slate-500 text-xs uppercase font-bold tracking-wider">Products List:</span>
-                                    <ol class="list-decimal list-inside text-slate-400 text-xs mt-1 ml-1 space-y-0.5">
-                                        ${item.products.map(p => `<li>${escapeHtml(p)}</li>`).join('')}
-                                    </ol>
-                                </div>
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
-                                    <div>
-                                        <div class="text-slate-500 mb-1">Reranked Indices:</div>
-                                        <div class="text-emerald-400 bg-slate-900 p-2 rounded border border-slate-800/50">${JSON.stringify(item.reranked_indices)}</div>
-                                    </div>
-                                    <div>
-                                        <div class="text-slate-500 mb-1">Raw Response (Debug/Reasoning):</div>
-                                        <div class="text-slate-400 whitespace-pre-wrap bg-slate-950 p-2 rounded border border-slate-800 h-24 overflow-y-auto custom-scrollbar">${escapeHtml(item.raw_output || '<Empty>')}</div>
-                                    </div>
-                                </div>
-                            </div>
-                        `;
-                    });
-                    html += `</div></div>`;
-                }
-
-                modalContent.innerHTML = html;
-                modal.classList.remove('hidden');
-                document.body.style.overflow = 'hidden'; // Prevent background scrolling
-            }
-
-            window.closeInspectModal = function() {
-                modal.classList.add('hidden');
-                document.body.style.overflow = '';
-            }
-
-            // Escape HTML to prevent XSS in the modal
-            function escapeHtml(text) {
-                if (text == null) return '';
-                return String(text)
-                    .replace(/&/g, "&")
-                    .replace(/</g, "<")
-                    .replace(/>/g, ">")
-                    .replace(/"/g, '"')
-                    .replace(/'/g, "&#039;");
-            }
-
-            // --- Outlier Filtering for Charts ---
-            function filterOutliers(data, keys, multiplier = 2.0) {
-                // Filter out extreme outliers using IQR method.
-                // Only removes really big outliers (using multiplier 2.0 instead of 1.5).
-                // 
-                // Args:
-                //   data: Array of data objects
-                //   keys: Array of keys to check for outliers (e.g., ['actual_cost', 'time_taken'])
-                //   multiplier: IQR multiplier (default 2.0 for extreme outliers only)
-                // 
-                // Returns:
-                //   Filtered array with outliers removed
-                if (!data || data.length < 10) return data; // Not enough data for meaningful outlier detection
-                
-                let filtered = [...data];
-                
-                for (const key of keys) {
-                    const values = filtered.map(d => d[key]).filter(v => v !== undefined && v !== null && !isNaN(v));
-                    if (values.length < 10) continue;
-                    
-                    // Sort values to calculate percentiles
-                    values.sort((a, b) => a - b);
-                    
-                    // Calculate Q1 (25th percentile) and Q3 (75th percentile)
-                    const q1Idx = Math.floor(values.length * 0.25);
-                    const q3Idx = Math.floor(values.length * 0.75);
-                    const q1 = values[q1Idx];
-                    const q3 = values[q3Idx];
-                    
-                    // Calculate IQR
-                    const iqr = q3 - q1;
-                    
-                    // Define bounds (using multiplier for extreme outliers only)
-                    const lowerBound = q1 - multiplier * iqr;
-                    const upperBound = q3 + multiplier * iqr;
-                    
-                    // Filter out outliers
-                    const beforeCount = filtered.length;
-                    filtered = filtered.filter(d => {
-                        const val = d[key];
-                        if (val === undefined || val === null || isNaN(val)) return true;
-                        return val >= lowerBound && val <= upperBound;
-                    });
-                    
-                    const removed = beforeCount - filtered.length;
-                    if (removed > 0) {
-                        console.log(`Filtered out ${removed} outliers from ${key} (bounds: ${lowerBound.toFixed(2)} - ${upperBound.toFixed(2)})`);
-                    }
-                }
-                
-                return filtered;
-            }
-
-            // --- Chart Instances ---
-            let paretoChart;
-            let timeChart;
-
-            function updateCharts(data) {
-                // Filter outliers for charts only (keep all data in tables)
-                const filteredData = filterOutliers(data, ['actual_cost', 'time_taken'], 2.0);
-                
-                // 1. Pareto Chart
-                const paretoData = filteredData.map(row => ({
-                    x: row.actual_cost > 0 ? row.actual_cost : 1e-7,
-                    y: parseFloat(row.label_augmentation_score),
-                    label: row.model,
-                    scenario: row.scenario,
-                    realCost: row.actual_cost
-                }));
-                paretoData.sort((a, b) => a.x - b.x);
-
-                const paretoFrontier = [];
-                let maxPerformance = -1;
-                for (const point of paretoData) {
-                    if (point.y > maxPerformance) {
-                        maxPerformance = point.y;
-                        paretoFrontier.push(point);
-                    }
-                }
-
-                if (paretoChart) paretoChart.destroy();
-                paretoChart = new Chart(document.getElementById('pareto-chart'), {
-                    type: 'scatter',
-                    data: {
-                        datasets: [
-                            {
-                                label: 'Models',
-                                data: paretoData,
-                                backgroundColor: 'rgba(94, 234, 212, 0.6)',
-                                borderColor: 'rgba(94, 234, 212, 1)',
-                                pointRadius: 6,
-                                pointHoverRadius: 8
-                            },
-                            {
-                                label: 'Pareto Frontier',
-                                data: paretoFrontier,
-                                borderColor: 'rgba(244, 114, 182, 0.8)',
-                                backgroundColor: 'rgba(244, 114, 182, 0.1)',
-                                type: 'line',
-                                showLine: true,
-                                fill: false,
-                                pointRadius: 0,
-                                borderWidth: 2,
-                                tension: 0.1
-                            }
-                        ]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: {
-                            x: {
-                                type: 'logarithmic',
-                                position: 'bottom',
-                                title: { display: true, text: 'Benchmark Cost ($) [Log Scale]', color: '#94a3b8' },
-                                grid: { color: '#334155' },
-                                ticks: {
-                                    color: '#cbd5e1',
-                                    callback: function(value) {
-                                        if (value === 100 || value === 10 || value === 1 || value === 0.1 || value === 0.01 || value === 0.001 || value === 0.0001) {
-                                            return '$' + value;
-                                        }
-                                        return null;
-                                    }
-                                }
-                            },
-                            y: {
-                                title: { display: true, text: 'Score', color: '#94a3b8' },
-                                grid: { color: '#334155' },
-                                ticks: { color: '#cbd5e1' },
-                                min: 0, max: 1.0
-                            }
-                        },
-                        plugins: {
-                            legend: { labels: { color: '#e2e8f0' } },
-                            tooltip: {
-                                backgroundColor: '#0f172a',
-                                titleColor: '#e2e8f0',
-                                bodyColor: '#cbd5e1',
-                                borderColor: '#334155',
-                                borderWidth: 1,
-                                callbacks: {
-                                    label: function(context) {
-                                        const point = context.dataset.data[context.dataIndex];
-                                        let label = point.label || '';
-                                        if (label) label += ` (${point.scenario}): `;
-                                        label += `Total Cost $${point.realCost.toFixed(6)}, Score: ${point.y}`;
-                                        return label;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                });
-
-                // 2. Time Chart (use filtered data)
-                const timeData = filteredData.map(row => ({
-                    x: row.time_taken > 0 ? row.time_taken : 0.01,
-                    y: parseFloat(row.label_augmentation_score),
-                    label: row.model,
-                    scenario: row.scenario
-                }));
-
-                if (timeChart) timeChart.destroy();
-                timeChart = new Chart(document.getElementById('time-chart'), {
-                    type: 'scatter',
-                    data: {
-                        datasets: [{
-                            label: 'Models',
-                            data: timeData,
-                            backgroundColor: 'rgba(56, 189, 248, 0.6)',
-                            borderColor: 'rgba(56, 189, 248, 1)',
-                            pointRadius: 6,
-                            pointHoverRadius: 8
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: {
-                            x: {
-                                type: 'logarithmic',
-                                position: 'bottom',
-                                title: { display: true, text: 'Time Taken (Seconds) [Log Scale]', color: '#94a3b8' },
-                                grid: { color: '#334155' },
-                                ticks: {
-                                    color: '#cbd5e1',
-                                    callback: function(value) {
-                                        if (value === 0.1 || value === 1 || value === 10 || value === 100 || value === 1000) return value + 's';
-                                        return null;
-                                    }
-                                 }
-                            },
-                            y: {
-                                title: { display: true, text: 'Score', color: '#94a3b8' },
-                                grid: { color: '#334155' },
-                                ticks: { color: '#cbd5e1' },
-                                min: 0, max: 1.0
-                            }
-                        },
-                        plugins: {
-                            legend: { display: false },
-                            tooltip: {
-                                backgroundColor: '#0f172a',
-                                titleColor: '#e2e8f0',
-                                bodyColor: '#cbd5e1',
-                                borderColor: '#334155',
-                                borderWidth: 1,
-                                callbacks: {
-                                    label: function(context) {
-                                        const point = context.dataset.data[context.dataIndex];
-                                        let label = point.label || '';
-                                        if (label) label += ` (${point.scenario}): `;
-                                        label += `Time ${point.x.toFixed(2)}s, Score: ${point.y}`;
-                                        return label;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                });
-            }
-
-            // ========== RERANKING TAB FUNCTIONALITY ==========
-            
-            let llmRerankData = [];
-            let localRerankData = [];
-            let rerankScenario = 'all';
-            let showRerankLLM = true;
-            let showRerankLocal = true;
-            let rerankPerfChart;
-            let rerankCompareChart;
-
-            // Load reranking data on init
-            async function loadRerankingData() {
-                try {
-                    // Load LLM reranking data from BENCHMARK_RESULTS
-                    llmRerankData = leaderboardData.map(item => ({
-                        ...item,
-                        type: 'llm',
-                        rerank_dist: item.rerank_dist || 0,
-                        time_per_item: (item.time_taken / 60) || 0, // Estimate
-                        cost_display: item.avg_rerank_cost ? `$${(item.avg_rerank_cost * 10000).toFixed(2)} / 10k` : 'N/A'
-                    }));
-
-                    // Load local reranker data
-                    try {
-                        const response = await fetch('RERANKER_RESULTS.json');
-                        if (response.ok) {
-                            const data = await response.json();
-                            localRerankData = data.map(item => ({
-                                ...item,
-                                type: 'local',
-                                rerank_dist: item.rerank_dist || 0,
-                                time_per_item: item.avg_time_per_item || 0,
-                                cost_display: `${(item.avg_time_per_item || 0).toFixed(4)}s`,
-                                device: item.device || 'cpu'
-                            }));
-                        }
-                    } catch (e) {
-                        console.log('No local reranker results found');
-                    }
-
-                    renderRerankTable();
-                    updateRerankCharts();
-                } catch (error) {
-                    console.error('Error loading reranking data:', error);
-                }
-            }
-
-            // Main tab switching
-            window.switchMainTab = function(tab) {
-                document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-                document.getElementById(`main-tab-${tab}`).classList.add('active');
-
-                if (tab === 'overview') {
-                    document.getElementById('overview-section').classList.remove('hidden');
-                    document.getElementById('reranking-section').classList.add('hidden');
-                } else {
-                    document.getElementById('overview-section').classList.add('hidden');
-                    document.getElementById('reranking-section').classList.remove('hidden');
-                    // Load reranking data if not already loaded
-                    if (localRerankData.length === 0 && llmRerankData.length === 0) {
-                        loadRerankingData();
-                    }
-                }
-            };
-
-            // Toggle reranker types
-            window.toggleRerankType = function(type) {
-                if (type === 'llm') {
-                    showRerankLLM = !showRerankLLM;
-                    document.getElementById('rerank-toggle-llm').classList.toggle('active', showRerankLLM);
-                } else {
-                    showRerankLocal = !showRerankLocal;
-                    document.getElementById('rerank-toggle-local').classList.toggle('active', showRerankLocal);
-                }
-                renderRerankTable();
-                updateRerankCharts();
-            };
-
-            // Get filtered reranking data
-            function getFilteredRerankData() {
-                let data = [];
-                if (showRerankLLM) data = data.concat(llmRerankData);
-                if (showRerankLocal) data = data.concat(localRerankData);
-                
-                if (rerankScenario !== 'all') {
-                    data = data.filter(item => item.scenario === rerankScenario);
-                }
-                
-                // Sort by distance (lower is better)
-                data.sort((a, b) => a.rerank_dist - b.rerank_dist);
-                return data;
-            }
-
-            // Render reranking table
-            function renderRerankTable() {
-                const tbody = document.getElementById('reranker-leaderboard-body');
-                tbody.innerHTML = '';
-                
-                const data = getFilteredRerankData();
-                
-                if (data.length === 0) {
-                    tbody.innerHTML = `
-                        <tr>
-                            <td colspan="10" class="p-4 text-center text-slate-400">
-                                No reranking results match the current filters.
-                            </td>
-                        </tr>
-                    `;
-                    return;
-                }
-                
-                data.forEach((row, index) => {
-                    const tr = document.createElement('tr');
-                    tr.className = 'table-row group';
-                    
-                    const typeBadge = row.type === 'llm' 
-                        ? '<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 text-xs">LLM</span>'
-                        : '<span class="px-2 py-0.5 rounded bg-pink-500/20 text-pink-400 border border-pink-500/30 text-xs">Local</span>';
-                    
-                    const deviceDisplay = row.type === 'llm' ? 'API' : (row.device || 'cpu');
-                    const distColor = row.rerank_dist < 0.3 ? 'text-green-400' : row.rerank_dist < 0.6 ? 'text-yellow-400' : 'text-red-400';
-                    
-                    tr.innerHTML = `
-                        <td class="p-4 font-medium text-white">${escapeHtml(row.model)}</td>
-                        <td class="p-4">${typeBadge}</td>
-                        <td class="p-4 text-slate-300 font-mono text-xs">${escapeHtml(row.scenario || 'base')}</td>
-                        <td class="p-4 text-slate-300">${escapeHtml(row.params)}</td>
-                        <td class="p-4 font-mono ${row.type === 'llm' ? 'text-emerald-400' : 'text-blue-400'}">${row.cost_display}</td>
-                        <td class="p-4 font-mono text-slate-300">${row.time_per_item ? row.time_per_item.toFixed(4) + 's' : 'N/A'}</td>
-                        <td class="p-4 font-mono text-blue-400">${row.time_taken ? row.time_taken.toFixed(2) + 's' : 'N/A'}</td>
-                        <td class="p-4 font-bold ${distColor}">${row.rerank_dist.toFixed(4)}</td>
-                        <td class="p-4 text-slate-400 text-xs">${deviceDisplay}</td>
-                        <td class="p-4">
-                            <button onclick="openRerankInspectModal(${index})" class="px-3 py-1 bg-slate-700 hover:bg-slate-600 text-white rounded text-xs transition">Inspect</button>
-                        </td>
-                    `;
-                    tbody.appendChild(tr);
-                });
-            }
-
-            // Reranking scenario filter
-            document.getElementById('rerank-scenario-select').addEventListener('change', (e) => {
-                rerankScenario = e.target.value;
-                renderRerankTable();
-                updateRerankCharts();
-            });
-
-            // Update reranking charts
-            function updateRerankCharts() {
-                const data = getFilteredRerankData();
-                
-                // Filter outliers for charts only (keep all data in tables)
-                // Filter by both time_per_item and rerank_dist (more aggressive: 1.5x multiplier)
-                const chartData = filterOutliers(data, ['time_per_item', 'rerank_dist'], 1.5);
-                
-                // Performance scatter chart (use filtered data)
-                const llmPoints = chartData.filter(d => d.type === 'llm').map(d => ({
-                    x: d.time_per_item > 0 ? d.time_per_item : 0.001,
-                    y: d.rerank_dist,
-                    label: d.model,
-                    scenario: d.scenario
-                }));
-                
-                const localPoints = chartData.filter(d => d.type === 'local').map(d => ({
-                    x: d.time_per_item > 0 ? d.time_per_item : 0.001,
-                    y: d.rerank_dist,
-                    label: d.model,
-                    scenario: d.scenario
-                }));
-
-                if (rerankPerfChart) rerankPerfChart.destroy();
-                rerankPerfChart = new Chart(document.getElementById('rerank-perf-chart'), {
-                    type: 'scatter',
-                    data: {
-                        datasets: [
-                            {
-                                label: 'LLM Rerankers',
-                                data: llmPoints,
-                                backgroundColor: 'rgba(56, 189, 248, 0.6)',
-                                borderColor: 'rgba(56, 189, 248, 1)',
-                                pointRadius: 8
-                            },
-                            {
-                                label: 'Local Rerankers',
-                                data: localPoints,
-                                backgroundColor: 'rgba(244, 114, 182, 0.6)',
-                                borderColor: 'rgba(244, 114, 182, 1)',
-                                pointRadius: 8
-                            }
-                        ]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: {
-                            x: {
-                                type: 'logarithmic',
-                                title: { display: true, text: 'Time per Item (s) [Log]', color: '#94a3b8' },
-                                grid: { color: '#334155' },
-                                ticks: { color: '#cbd5e1' }
-                            },
-                            y: {
-                                title: { display: true, text: 'Rerank Distance (Lower is Better)', color: '#94a3b8' },
-                                grid: { color: '#334155' },
-                                ticks: { color: '#cbd5e1' }
-                                // Auto-scale to use full height
-                            }
-                        },
-                        plugins: {
-                            legend: { labels: { color: '#e2e8f0' } },
-                            tooltip: {
-                                callbacks: {
-                                    label: (ctx) => `${ctx.raw.label} (${ctx.raw.scenario}): Dist=${ctx.raw.y.toFixed(4)}, Time=${ctx.raw.x.toFixed(4)}s`
-                                }
-                            }
-                        }
-                    }
-                });
-
-                // Comparison bar chart (use filtered data)
-                const models = [...new Set(chartData.map(d => d.model))];
-                const scenarios = ['base', 'product_type', 'shelf_category'];
-                const colors = ['rgba(148, 163, 184, 0.8)', 'rgba(56, 189, 248, 0.8)', 'rgba(244, 114, 182, 0.8)'];
-                
-                const datasets = scenarios.map((scenario, idx) => ({
-                    label: scenario,
-                    data: models.map(model => {
-                        const match = chartData.find(d => d.model === model && (d.scenario === scenario || (scenario === 'base' && !d.scenario)));
-                        return match ? match.rerank_dist : null;
-                    }),
-                    backgroundColor: colors[idx]
-                }));
-
-                if (rerankCompareChart) rerankCompareChart.destroy();
-                rerankCompareChart = new Chart(document.getElementById('rerank-compare-chart'), {
-                    type: 'bar',
-                    data: { labels: models, datasets },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: {
-                            x: { ticks: { color: '#cbd5e1' }, grid: { color: '#334155' } },
-                            y: { 
-                                title: { display: true, text: 'Rerank Distance (Lower is Better)', color: '#94a3b8' },
-                                ticks: { color: '#cbd5e1' },
-                                grid: { color: '#334155' }
-                                // Auto-scale to use full height
-                            }
-                        },
-                        plugins: { legend: { labels: { color: '#e2e8f0' } } }
-                    }
-                });
-            }
-
-            // Open inspect modal for reranking
-            window.openRerankInspectModal = function(index) {
-                const data = getFilteredRerankData();
-                const item = data[index];
-                if (!item || !item.details) return;
-
-                const typeLabel = item.type === 'llm' ? 'LLM Reranker' : 'Local Reranker';
-                const typeColor = item.type === 'llm' ? 'text-sky-400' : 'text-pink-400';
-                
-                modalTitle.innerHTML = `${escapeHtml(item.model)} <span class="${typeColor} text-lg">(${typeLabel})</span>`;
-                modalSubtitle.textContent = `Scenario: ${item.scenario || 'base'} | Distance: ${item.rerank_dist.toFixed(4)} | Time: ${item.time_taken?.toFixed(2) || 'N/A'}s`;
-
-                let html = '';
-                if (item.details.product_reranking && item.details.product_reranking.length > 0) {
-                    html += `
-                        <div class="space-y-4">
-                            <h3 class="text-xl font-semibold text-purple-400">Product Reranking Results (${item.details.product_reranking.length} Items)</h3>
-                            <div class="grid gap-4">
-                    `;
-                    item.details.product_reranking.forEach(rerankItem => {
-                        const distBadge = rerankItem.distance <= 0.2 ? '<span class="px-2 py-0.5 rounded bg-green-500/20 text-green-400 text-xs">Good</span>' :
-                                         rerankItem.distance <= 0.5 ? '<span class="px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-400 text-xs">OK</span>' :
-                                         '<span class="px-2 py-0.5 rounded bg-red-500/20 text-red-400 text-xs">Bad</span>';
-                        
-                        html += `
-                            <div class="bg-slate-800/50 p-4 rounded-lg border border-slate-700">
-                                <div class="flex justify-between items-start mb-2">
-                                    <div class="font-mono text-sm text-slate-300">Query: ${escapeHtml(rerankItem.query)}</div>
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-white font-bold">${rerankItem.distance.toFixed(4)}</span>
-                                        ${distBadge}
-                                    </div>
-                                </div>
-                                <div class="text-xs text-slate-400 mb-2">Context: ${escapeHtml(rerankItem.context || 'None')}</div>
-                                ${rerankItem.scores ? `<div class="text-xs text-slate-500 mb-2">Scores: ${JSON.stringify(rerankItem.scores)}</div>` : ''}
-                                <div class="text-xs">
-                                    <span class="text-slate-500">Reranked Order:</span>
-                                    <ol class="list-decimal ml-4 mt-1 text-slate-400">
-                                        ${rerankItem.reranked_indices.map(idx => `<li>${escapeHtml(rerankItem.products[idx])}</li>`).join('')}
-                                    </ol>
-                                </div>
-                            </div>
-                        `;
-                    });
-                    html += '</div></div>';
-                } else {
-                    html = '<div class="text-center text-slate-400 py-8">No detailed reranking data available.</div>';
-                }
-
-                modalContent.innerHTML = html;
-                modal.classList.remove('hidden');
-                document.body.style.overflow = 'hidden';
-            };
-
-            // Start
-            init();
-        </script>
-    </body>
+        <div class="tools" id="more" hidden>
+          <select id="provider" aria-label="Provider"></select>
+          <select id="weights" aria-label="Weights">
+            <option value="">All weights</option>
+            <option value="true">Open weights</option>
+            <option value="false">Closed weights</option>
+          </select>
+          <select id="reason" aria-label="Reasoning">
+            <option value="">All reasoning settings</option>
+            <option>None</option>
+            <option>Minimal</option>
+            <option>Low</option>
+          </select>
+          <input
+            type="number"
+            min="0"
+            step="any"
+            id="budget"
+            placeholder="Max $ / 1K"
+            aria-label="Maximum dollars per thousand"
+          />
+        </div>
+        <div class="summary">
+          <strong id="count" role="status">Loading results…</strong>
+          <select id="view" aria-label="View">
+            <option value="table">Leaderboard</option>
+            <option value="cost">Price vs performance</option>
+            <option value="p50">Latency vs performance</option>
+            <option value="contexts">Context comparison</option>
+          </select>
+        </div>
+        <div id="plot" hidden></div>
+        <div class="scroll">
+          <table>
+            <thead id="head"></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="hint" id="hint"></p>
+      </section>
+      <section id="method">
+        <h2>Methodology</h2>
+        <p>
+          Scores run from 0 to 100. Higher is better. Each context setting uses
+          the same examples with different information supplied to the model.
+        </p>
+        <h3>Product reranking</h3>
+        <p>
+          60 queries per setting. The score is mean nDCG × 100 with binary
+          relevance. Generative models order the list directly. Decision models
+          grade each candidate from 0 to 4 in one request per query. Equal
+          scores retain the input order. Local rerankers run on device.
+        </p>
+        <h3>Label augmentation</h3>
+        <p>
+          132 labels per setting. Gemini 3 Flash grades normalized labels
+          against human references. Its own entry is marked Judge. The public
+          dataset may appear in newer models’ training data.
+        </p>
+        <h3>Cost and latency</h3>
+        <p>
+          USD per 1,000 task requests excludes judging. Older runs use token
+          price estimates. New runs use OpenRouter usage charges. Median and
+          95th percentile latency measure individual API calls including network
+          time. Dashes indicate unavailable data. Weight and reasoning filters
+          include only documented settings.
+        </p>
+      </section>
+    </main>
+    <dialog id="detail">
+      <form method="dialog"><button aria-label="Close">✕</button></form>
+      <div id="examples"></div>
+    </dialog>
+  </body>
 </html>

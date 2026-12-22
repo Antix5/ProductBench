@@ -1,0 +1,135 @@
+{
+  "qwen/qwen4-35b-a3b": {
+    "model": "Qwen4 35B A3B",
+    "effort": "none",
+    "input": 0.02,
+    "output": 0.15,
+    "open_weights": true
+  },
+  "thinkingmachines/inkling-2-mini": {
+    "model": "Inkling 2 Mini",
+    "effort": "none",
+    "input": 0.02475,
+    "output": 0.099,
+    "open_weights": true
+  },
+  "mistralai/mistral-5-nano": {
+    "model": "Mistral 5 Nano",
+    "effort": "low",
+    "input": 0.042,
+    "output": 0.12,
+    "open_weights": true
+  },
+  "mistralai/mistral-5-flash": {
+    "model": "Mistral 5 Flash",
+    "effort": "low",
+    "input": 0.084,
+    "output": 0.24,
+    "open_weights": true
+  },
+  "deepseek/deepseek-v4.1-flash-1214": {
+    "model": "DeepSeek V4.1 Flash 1214",
+    "effort": "none",
+    "input": 0.034,
+    "output": 0.46,
+    "open_weights": true
+  },
+  "openai/gpt-6-luna": {
+    "model": "GPT-6 Luna",
+    "effort": "none",
+    "input": 0.1,
+    "output": 0.5,
+    "open_weights": false
+  },
+  "anthropic/claude-haiku-5.5": {
+    "model": "Claude Haiku 5.5",
+    "effort": "none",
+    "input": 0.1,
+    "output": 0.5,
+    "open_weights": false
+  },
+  "meta/muse-ember-1.1": {
+    "model": "Muse Ember 1.1",
+    "effort": "minimal",
+    "input": 0.07,
+    "output": 0.35,
+    "open_weights": false
+  },
+  "google/gemini-helium": {
+    "model": "Gemini Helium",
+    "effort": "minimal",
+    "input": 1.5,
+    "output": 7.5,
+    "open_weights": false
+  },
+  "perplexity/pplx-decider-v1.3:free": {
+    "model": "Decider V1.3 (free)",
+    "effort": null,
+    "input": 0.0,
+    "output": 0.0,
+    "open_weights": false
+  },
+  "perplexity/pplx-decider-flash-v1.3:free": {
+    "model": "Decider Flash V1.3 (free)",
+    "effort": null,
+    "input": 0.0,
+    "output": 0.0,
+    "open_weights": false
+  },
+  "liquid/d1.3": {
+    "model": "d1.3",
+    "effort": null,
+    "input": 0.02,
+    "output": 0.0,
+    "open_weights": false
+  },
+  "typesafe/jev-1.16": {
+    "model": "Jev 1.16",
+    "effort": null,
+    "input": 0.021,
+    "output": 0.0,
+    "open_weights": false
+  },
+  "cloudflare/clef-flash": {
+    "model": "Clef Flash",
+    "effort": null,
+    "input": 0.038,
+    "output": 0.0,
+    "open_weights": true
+  },
+  "nvidia/nemotron-3.5-decision-8b": {
+    "model": "Nemotron 3.5 Decision 8B",
+    "effort": null,
+    "input": 0.042,
+    "output": 0.0,
+    "open_weights": true
+  },
+  "microsoft/microsoft-decision-1.1": {
+    "model": "Microsoft-Decision-1.1",
+    "effort": null,
+    "input": 0.042,
+    "output": 0.0,
+    "open_weights": false
+  },
+  "liquid/d1.3-ultra": {
+    "model": "d1.3-ultra",
+    "effort": null,
+    "input": 0.042,
+    "output": 0.0,
+    "open_weights": false
+  },
+  "google/gemini-decision-2": {
+    "model": "Gemini Decision 2",
+    "effort": null,
+    "input": 0.1,
+    "output": 0.0,
+    "open_weights": false
+  },
+  "openai/gpt-6-luna-decisions": {
+    "model": "GPT-6 Luna Decisions",
+    "effort": null,
+    "input": 0.1,
+    "output": 0.0,
+    "open_weights": false
+  }
+}

@@ -19,18 +19,26 @@ for a product RAG system like a recommendation system, and measure both domain
 specific language as well as the ability to understand noisy labels (corrupted
 text, with brands...).
 
-The models currently evaluated are mostly non-thinking ones because they are the
-one where the latency is the smallest.
+The current cohort in [update_models.json](update_models.json) includes nine generative
+models and ten decision models. The generative models use the lowest supported
+reasoning effort at selection time, including minimal for Gemini Helium. Gemini 3
+Flash Preview judges label augmentation. A missing response tag earns zero.
+The judge cost is recorded separately and judge latency is excluded from candidate performance.
 
-Qwen 3 model have been tested in a previous iterations of the benchmark but has
-a weird behaviour (unreliable to benchmark), they have therefore been discarded
-for the time being and will certainly be reintroduced when the quirks have been
-solved (like the need of the /nothink mention).
+Each model runs with no context, product type, and shelf category. Decision models
+participate only in reranking. Each OpenRouter Decisions request includes all
+candidates and one independent score question per product. The five levels
+range from unrelated (0) to exact match (4). Sort the continuous expected scores
+in descending order with input order breaking ties. Generative models return
+an ordered list of product indices.
 
-The exception to the non thinking model category is gemini flash 3 which is the
-judge model (clearly specified in the leaderboard).
-
-This benchmark is fully reproducible suign the "benchmark runner" script.
+The static leaderboard reports mean nDCG × 100 for reranking using binary relevance
+and mean judge score × 100 for labels. Raw ranking distance is 1 − nDCG.
+Prices are USD per 1,000 task calls, excluding evaluation. Legacy estimates
+use token pricing. New measurements use OpenRouter usage charges. Median and
+nearest-rank P95 times measure API round trips in milliseconds. Failed requests
+stop the update without publishing an incomplete scenario. Historical results
+retain the original runner's parsing and fallback behavior.
 
 ## Limitation
 This benchmark being open source on github, it it possible that that the benchmark will be
@@ -40,39 +48,56 @@ should be contamination free.
 Gemini 3 Pro has been used to get inspirations for some of the examples, especially in languages like German, Spanish and Polish. All examples of the benchmark have been human picked or adjusted.
 The UI and the benchmark logic have been in part vibe coded.
 
-## Setup
+## Running the update
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/your-username/productbench.git
-   cd productbench
-   ```
+Use Python 3.10+ from the repository root. The hosted cohort needs only the
+following dependencies.
 
-2. **Install the required dependencies:**
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-## Usage
-
-To run the benchmarks, execute the `benchmark_runner.py` script:
-
-```bash
-python benchmark_runner.py
+```sh
+python -m pip install httpx openai tenacity
+python -m unittest discover -s tests
+python update_runner.py
 ```
 
-The website is a static one, so just go on index.html to see the leaderboard at the end
+The default command lists pending work without sending requests. Supply a
+spending-limited OPENROUTER_KEY through a private runtime environment.
+Keep it out of site files, source control and command history. The Render
+static site needs no credentials.
 
-## Project Structure
+```sh
+# One query and, where applicable, one label per model. No leaderboard writes.
+python update_runner.py --run --smoke --scenario base
 
-- `main.py`: The main entry point for running the benchmarks and launching the
-  UI.
-- `requirements.txt`: The list of Python dependencies.
-- `productbench/`: The main project directory.
-  - `data/`: Contains the JSON data for the benchmarks.
-  - `label_augmentation/`: The logic for the label augmentation task.
-  - `product_reranking/`: The logic for the product re-ranking task.
-  - `ui/`: The Flask web application for the leaderboard.
-    - `app.py`: The Flask application factory.
-    - `static/`: CSS and JavaScript files.
-    - `templates/`: HTML templates.
+# One model and setting
+python update_runner.py --run --model google/gemini-decision-2 --scenario base
+
+# All pending combinations. Defaults to four concurrent items.
+python update_runner.py --run
+```
+
+A complete pass costs up to 5,184 generative requests, 3,564 judge calls
+and 1,800 decision requests before retries. Free endpoints may be rate limited.
+Set --concurrency 1 for serial requests. Repeating the command resumes from
+the ignored .pb-cache directory. Use a fresh cache and results file if changing
+the data, prompts or model configuration. Review UPDATE_RESULTS.json before
+publishing. The original benchmark_runner.py and reranker_runner.py maintain
+the historical datasets separately.
+
+## Static site
+
+Serve the repository root with `python -m http.server` for local testing.
+Render can continue serving index.html, style.css, leaderboard.js,
+BENCHMARK_RESULTS.json, RERANKER_RESULTS.json and UPDATE_RESULTS.json directly.
+No build step or runtime API is required.
+
+## Checking a future judge
+
+Run `python judge_calibration.py` offline to emit 60 prompts from historical
+outputs. The panel includes 20 distinct source labels per grade (0, 0.5 and 1)
+where at least three identical input, reference and output combinations received
+unanimous grades. No candidate model needs to run again. Keep the system message
+"You are a helpful assistant" and use temperature zero for the candidate judge.
+Pass the ordered JSON array of numeric grades to
+`python judge_calibration.py --scores scores.json` for mean absolute error,
+signed bias and exact agreement. The panel tests consistency on clear cases.
+It overrepresents stable examples and cannot establish general equivalence.
