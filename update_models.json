@@ -147,5 +147,14 @@
     "output": 0.46,
     "open_weights": true,
     "openrouter_id": "deepseek/deepseek-v4.1-flash-1214"
+  },
+  "openai/gpt-6-luna-low": {
+    "model": "GPT-6 Luna",
+    "effort": "low",
+    "input": 0.1,
+    "output": 0.5,
+    "open_weights": false,
+    "openrouter_id": "openai/gpt-6-luna",
+    "label_only": true
   }
 }

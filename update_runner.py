@@ -18,6 +18,7 @@ from productbench.product_reranking.main import calculate_ranking_distance
 
 MODELS = json.loads(Path("update_models.json").read_text())
 RESULTS = Path("UPDATE_RESULTS.json")
+CACHE = Path(".pb-cache")
 SCENARIOS = ("base", "product_type", "shelf_category")
 LABELS, QUERIES = [
     json.loads(Path(f"productbench/data/{task}.json").read_text())
@@ -236,7 +237,7 @@ async def run(args):
     ) as client:
         for model, scenario in jobs:
             print(model, scenario, flush=True)
-            folder = Path(".pb-cache") / model / scenario
+            folder = CACHE / model / scenario
             folder.mkdir(parents=True, exist_ok=True)
 
             async def batch(items, name):
@@ -261,7 +262,11 @@ async def run(args):
 
             limit = 1 if args.smoke else None
             try:
-                ranks = await batch(QUERIES[:limit], "rank")
+                ranks = (
+                    []
+                    if MODELS[model].get("label_only")
+                    else await batch(QUERIES[:limit], "rank")
+                )
                 labels = (
                     await batch(LABELS[:limit], "label")
                     if MODELS[model]["effort"]

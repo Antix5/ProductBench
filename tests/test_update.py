@@ -3,6 +3,7 @@ import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
@@ -13,7 +14,7 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     def test_cohort(self):
         decisions = [m for m in runner.MODELS.values() if m["effort"] is None]
         self.assertEqual(len(decisions), 10)
-        self.assertEqual(len(runner.MODELS), 21)
+        self.assertEqual(len(runner.MODELS), 22)
         base = "mistralai/mistral-5-flash"
         high = runner.chat(base + "-high", "", "")
         self.assertEqual(high["model"], base)
@@ -31,6 +32,31 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(low["model"], base)
         self.assertEqual(low["reasoning"]["effort"], "low")
         self.assertEqual(runner.chat(base, "", "")["reasoning"]["effort"], "none")
+
+    async def test_luna_low_labels_only(self):
+        model = "openai/gpt-6-luna-low"
+        payload = runner.chat(model, "", "")
+        self.assertEqual(payload["model"], "openai/gpt-6-luna")
+        self.assertEqual(payload["reasoning"]["effort"], "low")
+        args = SimpleNamespace(
+            model=[model], scenario=["base"], run=True, smoke=False, concurrency=1
+        )
+        with TemporaryDirectory() as folder, patch.multiple(
+            runner, CACHE=Path(folder), RESULTS=Path(folder) / "results.json"
+        ), patch.dict(
+            os.environ, OPENROUTER_KEY="private-test-value"
+        ), patch.object(runner, "LABELS", runner.LABELS[:1]), patch.object(
+            runner, "evaluate", return_value={"score": 1, "ms": 100, "cost": 0.001}
+        ) as evaluate:
+            runner.RESULTS.write_text("[]")
+            await runner.run(args)
+            await runner.run(args)
+            evaluate.assert_awaited_once()
+            self.assertEqual(evaluate.await_args.args[2], runner.LABELS[0])
+            (row,) = json.loads(runner.RESULTS.read_text())
+            self.assertEqual(row["aug_score"], 1)
+            self.assertNotIn("rerank_dist", row)
+            self.assertEqual(row["details"]["product_reranking"], [])
 
     def test_invalid_or_missing_scores(self):
         for score in (-1, 5, None, float("nan")):
