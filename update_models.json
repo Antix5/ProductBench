@@ -165,5 +165,22 @@
     "open_weights": false,
     "openrouter_id": "openai/gpt-6-luna",
     "label_only": true
+  },
+  "openai/gpt-6.1-terra": {
+    "model": "GPT-6.1 Terra",
+    "effort": "none",
+    "input": 1,
+    "output": 5,
+    "open_weights": false,
+    "label_only": true
+  },
+  "amazon/ergo-1.0": {
+    "model": "Amazon Ergo",
+    "effort": "default",
+    "input": 1,
+    "output": 3,
+    "open_weights": true,
+    "label_only": true,
+    "note": "Reasoning is mandatory. OpenRouter does not list selectable effort levels for Ergo."
   }
 }

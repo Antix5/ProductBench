@@ -14,7 +14,7 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     def test_cohort(self):
         decisions = [m for m in runner.MODELS.values() if m["effort"] is None]
         self.assertEqual(len(decisions), 10)
-        self.assertEqual(len(runner.MODELS), 23)
+        self.assertEqual(len(runner.MODELS), 25)
         base = "mistralai/mistral-5-flash"
         high = runner.chat(base + "-high", "", "")
         self.assertEqual(high["model"], base)
@@ -25,6 +25,14 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
             runner.chat("google/gemini-helium", "", "")["reasoning"]["effort"],
             "minimal",
         )
+
+    def test_terra_and_ergo_labels_only(self):
+        terra = "openai/gpt-6.1-terra"
+        ergo = "amazon/ergo-1.0"
+        for model in (terra, ergo):
+            self.assertTrue(runner.MODELS[model]["label_only"])
+        self.assertEqual(runner.chat(terra, "", "")["reasoning"]["effort"], "none")
+        self.assertEqual(runner.chat(ergo, "", "")["reasoning"], {"exclude": True})
 
     def test_deepseek_effort(self):
         base = "deepseek/deepseek-v4.1-flash-1214"

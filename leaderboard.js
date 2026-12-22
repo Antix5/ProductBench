@@ -252,7 +252,7 @@ function render() {
       v = b[sort];
     if (u == null || v == null) return Number(u == null) - Number(v == null);
     if (sort === "effort") {
-      const levels = ["None", "Minimal", "Low", "Medium", "High", "Max"];
+      const levels = ["None", "Minimal", "Low", "Medium", "High", "Max", "Default"];
       return direction * (levels.indexOf(u) - levels.indexOf(v));
     }
     return direction * (typeof u === "string" ? u.localeCompare(v) : u - v);

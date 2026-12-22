@@ -78,7 +78,9 @@ def chat(model, system, prompt, temperature=0):
         max_tokens=10 if model == EVAL_MODEL else 1000,
     )
     if model != EVAL_MODEL:
-        body["reasoning"] = dict(effort=MODELS[model]["effort"], exclude=True)
+        body["reasoning"] = {"exclude": True}
+        if MODELS[model]["effort"] != "default":
+            body["reasoning"]["effort"] = MODELS[model]["effort"]
     return body
 
 
