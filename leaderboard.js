@@ -16,7 +16,6 @@ const controls = [
   "budget",
   "view",
 ];
-const palette = ["#2556dc", "#8344bc", "#0e786e", "#ad4a18", "#42506a"];
 let data = [],
   task = "rerank",
   sort = "score",
@@ -51,6 +50,8 @@ function row(item) {
   };
 }
 
+let showAll = false;
+
 function chart() {
   const mode = $("view").value,
     plot = $("plot");
@@ -63,64 +64,128 @@ function chart() {
     plot.textContent = "No measurements available for this selection.";
     return;
   }
-  const max = Math.max(0.001, ...points.map((r) => r[mode]));
-  const floor = Math.floor(Math.min(...points.map((r) => r.score), 99));
-  const x = (r) => 60 + (870 * r[mode]) / max,
-    y = (r) => 20 + (238 * (100 - r.score)) / (100 - floor);
-  let best = -Infinity;
-  const frontier = points.filter((r) => {
-    if (r.score <= best) return false;
-    best = r.score;
-    return true;
-  });
-  let svg =
-    '<svg viewBox="0 0 990 305" role="img" aria-label="Score versus ' +
-    mode +
-    '">';
-  for (let i = 0; i <= 5; i++) {
-    const a = 60 + 174 * i,
-      b = 20 + (238 * i) / 5;
-    svg +=
-      '<path stroke="#e4e9f1" d="M60 ' +
-      b +
-      'H930"/><text x="8" y="' +
-      (b + 4) +
-      '">' +
-      (100 - (i * (100 - floor)) / 5).toFixed(1) +
-      '</text><text text-anchor="middle" x="' +
-      a +
-      '" y="282">' +
-      ((max * i) / 5).toFixed(mode === "cost" ? 3 : 0) +
-      "</text>";
+  // Keep exact ties together. A cheaper model with the same score dominates.
+  let best = -Infinity,
+    bestAt;
+  const frontier = points
+    .filter((r) => {
+      if (r.score > best) {
+        best = r.score;
+        bestAt = r[mode];
+      }
+      return r.score === best && r[mode] === bestAt;
+    })
+    .reverse();
+  const price = mode === "cost";
+  const metric = price ? "Cost / 1K" : "P50 (ms)";
+  const score = task === "aug" ? "Label score" : "nDCG";
+  const label = (r) =>
+    r.model.replace(/deepseek/i, "DeepSeek") +
+    (r.effort ? " · " + r.effort : "");
+  const amount = (r) =>
+    price
+      ? r.cost === 0
+        ? "Free"
+        : "$" + r.cost.toFixed(5)
+      : r.p50.toFixed(1);
+  const title = (r) =>
+    esc(
+      label(r) +
+        " · " +
+        r.score.toFixed(3) +
+        " · " +
+        amount(r) +
+        (price ? "" : " ms"),
+    );
+  plot.innerHTML = `
+    <div class="plot-top"><h3>${price ? "Price" : "Latency"} vs performance</h3>
+      <button id="scope" aria-pressed="${showAll}">${showAll ? "Frontier only" : "All models (" + points.length + ")"}</button></div>
+    <p class="plot-note">Each highlighted model has the highest score at its ${price ? "price" : "latency"} or lower. Select a model to inspect its results.</p>
+    <div class="plot-layout">
+      <div class="axis-label">${score} ↑</div>
+      <div class="front-head"><span>Frontier models</span><span>${score}</span><span>${metric}</span></div>
+      <div id="canvas"></div><div class="front-list"></div>
+      <div class="x-label">${price ? "USD per 1,000 requests" : "Median latency (ms)"} →</div>
+    </div>`;
+  $("scope").onclick = () => {
+    showAll = !showAll;
+    chart();
+    $("scope").focus({ preventScroll: true });
+  };
+  const list = plot.querySelector(".front-list");
+  list.innerHTML = frontier
+    .map(
+      (r, i) =>
+        `<button data-index="${i}" title="${title(r)}"><span>${esc(r.model.replace(/deepseek/i, "DeepSeek"))}${r.effort ? ` <small>· ${esc(r.effort)}</small>` : ""}</span><b>${r.score.toFixed(3)}</b><span>${amount(r)}</span></button>`,
+    )
+    .join("");
+  const canvas = $("canvas");
+  const width = canvas.clientWidth;
+  const compact = plot.clientWidth < 760;
+  const height = Math.max(270, frontier.length * (compact ? 52 : 39));
+  list.style.height = height + "px";
+  const shown = showAll ? points : frontier;
+  const top = Math.max(...shown.map((r) => r.score)),
+    bottom = Math.min(...shown.map((r) => r.score));
+  const pad = Math.max((top - bottom) * 0.08, 0.04);
+  const high = Math.min(100, top + pad),
+    low = Math.max(0, bottom - pad);
+  const left = compact ? 33 : 51,
+    right = width - (compact ? 20 : 70);
+  const max = Math.max(...shown.map((r) => r[mode])) || 1;
+  const X = (value) => left + ((right - left) * value) / max;
+  const Y = (value) => 12 + ((height - 24) * (high - value)) / (high - low);
+  const decimals = high - low < 1 ? 2 : high - low < 10 ? 1 : 0;
+  let svg = `<svg width="${width}" height="${height + 29}" role="group" aria-label="${metric} versus ${score}">`;
+  const ticks = compact ? 2 : 5;
+  for (let i = 0; i <= ticks; i++) {
+    const value = (max * i) / ticks;
+    svg += `<text x="${X(value)}" y="${height + 20}" text-anchor="middle">${price ? "$" : ""}${value.toFixed(price ? (max < 0.1 ? 3 : 2) : 0)}</text>`;
   }
-  svg +=
-    '<polyline stroke="#2556dc" fill="none" stroke-dasharray="4 3" points="' +
-    frontier.map((r) => x(r) + "," + y(r)).join(" ") +
-    '"/>';
-  for (const r of points)
-    svg +=
-      '<circle cx="' +
-      x(r) +
-      '" cy="' +
-      y(r) +
-      '" r="5" fill="' +
-      palette[["LLM", "Decision", "Local"].indexOf(r.type)] +
-      '" opacity=".78"><title>' +
-      esc(r.model.replace(/deepseek/i, "DeepSeek")) +
-      (r.effort ? " · " + esc(r.effort) : "") +
-      " · " +
-      r.score.toFixed(2) +
-      " · " +
-      r[mode].toFixed(3) +
-      "</title></circle>";
-  plot.innerHTML =
-    "<strong>Score ↑ &nbsp; / &nbsp; " +
-    (mode === "cost" ? "USD per 1,000 requests" : "Median latency (ms)") +
-    " →</strong>" +
-    svg +
-    "</svg>Dashed line shows the best score available at each budget. Hover for details.";
+  for (let i = 0; i <= 4; i++) {
+    const value = high - (i * (high - low)) / 4;
+    svg += `<path stroke="#e6ebeb" d="M${left} ${Y(value)}H${right}"/><text x="${left - 5}" y="${Y(value) + 4}" text-anchor="end">${value.toFixed(decimals)}</text>`;
+  }
+  if (showAll)
+    for (const r of points) {
+      if (frontier.includes(r)) continue;
+      svg += `<circle cx="${X(r[mode])}" cy="${Y(r.score)}" r="4" fill="#9faeb9" fill-opacity=".72"><title>${title(r)}</title></circle>`;
+    }
+  svg += `<polyline stroke="#007861" stroke-width="2" fill="none" points="${frontier.map((r) => X(r[mode]) + "," + Y(r.score)).join(" ")}"/>`;
+  const buttons = [...list.children];
+  frontier.forEach((r, i) => {
+    const x = X(r[mode]),
+      y = Y(r.score),
+      target =
+        buttons[i].getBoundingClientRect().top -
+        list.getBoundingClientRect().top +
+        buttons[i].offsetHeight / 2;
+    svg += `<g data-index="${i}"><path class="guide" d="M${x} ${y} H${right + 3} L${width - 5} ${target}"/><circle cx="${x}" cy="${y}" r="5"><title>${title(r)}</title></circle></g>`;
+  });
+  canvas.innerHTML = svg + "</svg>";
+  buttons.forEach((button, i) => {
+    const marker = canvas.querySelector('[data-index="' + i + '"]');
+    const highlight = (active) => {
+      marker.classList.toggle("highlight", active);
+      button.classList.toggle("highlight", active);
+      if (active) marker.parentNode.append(marker);
+    };
+    for (const element of [button, marker]) {
+      element.onmouseenter = () => highlight(true);
+      element.onmouseleave = () => highlight(false);
+      element.onclick = () => details(frontier[i]);
+    }
+    button.onfocus = () => highlight(true);
+    button.onblur = () => highlight(false);
+  });
 }
-
+let lastWidth;
+new ResizeObserver(([entry]) => {
+  if (entry.contentRect.width && entry.contentRect.width !== lastWidth) {
+    lastWidth = entry.contentRect.width;
+    chart();
+  }
+}).observe($("plot"));
 function render() {
   const all = data.map(row).filter((r) => r.score != null);
   const compare = $("view").value === "contexts";
@@ -463,7 +528,8 @@ async function start() {
   };
   const params = new URLSearchParams(location.search);
   $("search").value = params.get("q") || "";
-  if (params.get("view") === "contexts") $("view").value = "contexts";
+  if (["contexts", "cost", "p50"].includes(params.get("view")))
+    $("view").value = params.get("view");
   if (params.get("task") === "aug")
     document.querySelector('[data-task="aug"]').click();
   else render();

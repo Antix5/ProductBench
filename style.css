@@ -373,16 +373,173 @@ th:has([data-sort="score"]) {
   padding: 20px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  overflow: auto;
   color: var(--muted);
   font-size: 13px;
+  container-type: inline-size;
 }
-#plot svg {
+.plot-top,
+.front-head,
+.front-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.plot-top h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 18px;
+  letter-spacing: -0.04em;
+}
+#scope {
+  height: 32px;
+  font-size: 12px;
+}
+.plot-note {
+  font-size: 13px;
+  margin: 4px 0 20px;
+}
+.plot-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44%;
+  font-size: 12px;
+}
+.front-head,
+.front-list button {
+  display: grid;
+  grid-template-columns: 1fr 78px 84px;
+  text-align: right;
+  padding: 0 10px;
+}
+.front-head span:first-child,
+.front-list button span:first-child {
+  text-align: left;
+}
+.front-head,
+.axis-label {
+  padding-bottom: 8px;
+  font-weight: 550;
+}
+.front-list {
+  display: grid;
+  grid-auto-rows: 1fr;
+}
+.front-list button {
+  height: 100%;
   width: 100%;
-  min-width: 660px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--ink);
+  font-size: 12px;
+  white-space: normal;
+  line-height: 1.25;
 }
-#plot text {
+.front-list b {
+  font-weight: 620;
+  color: var(--green);
+}
+.front-list small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.front-list button.highlight {
+  background: #e5f6ef;
+  color: var(--green);
+}
+#canvas {
+  height: 100%;
+  position: relative;
+}
+#canvas svg {
+  position: absolute;
+  overflow: visible;
+}
+#canvas text {
+  font-size: 11px;
   fill: var(--muted);
+}
+#canvas g {
+  cursor: pointer;
+}
+#canvas .guide {
+  stroke: #98bfb6;
+  stroke-dasharray: 3 3;
+  fill: none;
+}
+#canvas g circle {
+  fill: #007861;
+  stroke: white;
+  stroke-width: 1.8;
+}
+#canvas .highlight .guide {
+  stroke: #007861;
+  stroke-width: 2;
+  stroke-dasharray: none;
+}
+#canvas .highlight circle {
+  r: 7px;
+  fill: #003c32;
+}
+.x-label {
+  grid-column: 1;
+  text-align: center;
+  padding-top: 32px;
+}
+@container (max-width:900px) {
+  .plot-layout {
+    grid-template-columns: minmax(0, 1fr) 48%;
+  }
+  .front-head,
+  .front-list button {
+    grid-template-columns: 1fr 52px 68px;
+    padding: 0 4px;
+    gap: 4px;
+    font-size: 11px;
+  }
+}
+@container (max-width:620px) {
+  .plot-layout {
+    grid-template-columns: 45% 55%;
+  }
+  .front-head,
+  .front-list button {
+    grid-template-columns: 1fr 1fr;
+    gap: 1px 3px;
+    text-align: left;
+  }
+  .front-head span:first-child,
+  .front-list button span:first-child {
+    grid-column: span 2;
+  }
+  .front-list button span:last-child,
+  .front-head span:last-child {
+    text-align: right;
+  }
+  .front-list button {
+    align-content: center;
+  }
+  #canvas text {
+    font-size: 9px;
+  }
+  .plot-top h3 {
+    font-size: 15px;
+  }
+  .plot-note,
+  .x-label {
+    font-size: 11px;
+  }
+  #scope {
+    padding: 0 6px;
+    font-size: 11px;
+  }
+  .axis-label {
+    align-self: end;
+  }
+}
+@media (max-width: 720px) {
+  #plot {
+    padding: 10px;
+  }
 }
 #method {
   padding: 30px 0 64px;
