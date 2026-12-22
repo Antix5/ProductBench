@@ -156,5 +156,14 @@
     "open_weights": false,
     "openrouter_id": "openai/gpt-6-luna",
     "label_only": true
+  },
+  "openai/gpt-6-luna-medium": {
+    "model": "GPT-6 Luna",
+    "effort": "medium",
+    "input": 0.1,
+    "output": 0.5,
+    "open_weights": false,
+    "openrouter_id": "openai/gpt-6-luna",
+    "label_only": true
   }
 }

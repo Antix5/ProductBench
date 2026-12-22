@@ -14,7 +14,7 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     def test_cohort(self):
         decisions = [m for m in runner.MODELS.values() if m["effort"] is None]
         self.assertEqual(len(decisions), 10)
-        self.assertEqual(len(runner.MODELS), 22)
+        self.assertEqual(len(runner.MODELS), 23)
         base = "mistralai/mistral-5-flash"
         high = runner.chat(base + "-high", "", "")
         self.assertEqual(high["model"], base)
@@ -32,6 +32,13 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(low["model"], base)
         self.assertEqual(low["reasoning"]["effort"], "low")
         self.assertEqual(runner.chat(base, "", "")["reasoning"]["effort"], "none")
+
+    def test_luna_medium(self):
+        model = "openai/gpt-6-luna-medium"
+        self.assertTrue(runner.MODELS[model]["label_only"])
+        payload = runner.chat(model, "", "")
+        self.assertEqual(payload["model"], "openai/gpt-6-luna")
+        self.assertEqual(payload["reasoning"]["effort"], "medium")
 
     async def test_luna_low_labels_only(self):
         model = "openai/gpt-6-luna-low"

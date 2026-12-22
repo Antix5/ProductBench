@@ -24,8 +24,8 @@ models and ten decision models. Mistral 5 Flash has separate low and high runs.
 DeepSeek V4.1 Flash 1214 has separate runs with reasoning disabled and set to low.
 The local IDs `mistralai/mistral-5-flash-high` and `deepseek/deepseek-v4.1-flash-1214-low`
 keep caches and results separate while using each model's original API ID.
-GPT-6 Luna also has a low-effort run for label augmentation only
-(`openai/gpt-6-luna-low`). Its original reasoning-disabled run covers both tasks.
+GPT-6 Luna also has low- and medium-effort runs for label augmentation only
+(`openai/gpt-6-luna-low` and `openai/gpt-6-luna-medium`). Its original reasoning-disabled run covers both tasks.
 All variants use a 1,000-token completion limit.
 The other generative entries use the lowest supported
 reasoning effort at selection time, including minimal for Gemini Helium. Gemini 3
@@ -82,7 +82,7 @@ python update_runner.py --run --model google/gemini-decision-2 --scenario base
 python update_runner.py --run
 ```
 
-A complete pass costs up to 6,732 generative requests, 4,752 judge calls
+A complete pass costs up to 7,128 generative requests, 5,148 judge calls
 and 1,800 decision requests before retries. Free endpoints may be rate limited.
 Set --concurrency 1 for serial requests. Repeating the command resumes from
 the ignored .pb-cache directory. Use a fresh cache and results file if changing
