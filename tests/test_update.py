@@ -13,7 +13,7 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     def test_cohort(self):
         decisions = [m for m in runner.MODELS.values() if m["effort"] is None]
         self.assertEqual(len(decisions), 10)
-        self.assertEqual(len(runner.MODELS), 20)
+        self.assertEqual(len(runner.MODELS), 21)
         base = "mistralai/mistral-5-flash"
         high = runner.chat(base + "-high", "", "")
         self.assertEqual(high["model"], base)
@@ -24,6 +24,13 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
             runner.chat("google/gemini-helium", "", "")["reasoning"]["effort"],
             "minimal",
         )
+
+    def test_deepseek_effort(self):
+        base = "deepseek/deepseek-v4.1-flash-1214"
+        low = runner.chat(base + "-low", "", "")
+        self.assertEqual(low["model"], base)
+        self.assertEqual(low["reasoning"]["effort"], "low")
+        self.assertEqual(runner.chat(base, "", "")["reasoning"]["effort"], "none")
 
     def test_invalid_or_missing_scores(self):
         for score in (-1, 5, None, float("nan")):

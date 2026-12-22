@@ -139,5 +139,13 @@
     "output": 0.24,
     "open_weights": true,
     "openrouter_id": "mistralai/mistral-5-flash"
+  },
+  "deepseek/deepseek-v4.1-flash-1214-low": {
+    "model": "DeepSeek V4.1 Flash 1214",
+    "effort": "low",
+    "input": 0.034,
+    "output": 0.46,
+    "open_weights": true,
+    "openrouter_id": "deepseek/deepseek-v4.1-flash-1214"
   }
 }

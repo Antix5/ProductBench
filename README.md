@@ -21,8 +21,10 @@ text, with brands...).
 
 The current cohort in [update_models.json](update_models.json) includes nine generative
 models and ten decision models. Mistral 5 Flash has separate low and high runs.
-The local ID `mistralai/mistral-5-flash-high` selects the same API model with high
-effort and keeps its cache and scores separate. Both use a 1,000-token completion limit.
+DeepSeek V4.1 Flash 1214 has separate runs with reasoning disabled and set to low.
+The local IDs `mistralai/mistral-5-flash-high` and `deepseek/deepseek-v4.1-flash-1214-low`
+keep caches and results separate while using each model's original API ID.
+All variants use a 1,000-token completion limit.
 The other generative entries use the lowest supported
 reasoning effort at selection time, including minimal for Gemini Helium. Gemini 3
 Flash Preview judges label augmentation. A missing response tag earns zero.
@@ -78,7 +80,7 @@ python update_runner.py --run --model google/gemini-decision-2 --scenario base
 python update_runner.py --run
 ```
 
-A complete pass costs up to 5,760 generative requests, 3,960 judge calls
+A complete pass costs up to 6,336 generative requests, 4,356 judge calls
 and 1,800 decision requests before retries. Free endpoints may be rate limited.
 Set --concurrency 1 for serial requests. Repeating the command resumes from
 the ignored .pb-cache directory. Use a fresh cache and results file if changing
